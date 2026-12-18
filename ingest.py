@@ -16,6 +16,9 @@ splitter = RecursiveCharacterTextSplitter(chunk_size=1000, chunk_overlap=200)
 chunks = splitter.split_documents(docs)
 print(f"Created {len(chunks)} chunks")
 
+# print(type(chunks))
+# print(type(chunks[0]))
+
 # print(chunks[0].page_content)
 # print(chunks[0].metadata)
 

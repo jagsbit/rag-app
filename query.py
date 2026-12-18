@@ -5,12 +5,14 @@ from langchain_core.prompts import ChatPromptTemplate
 
 load_dotenv()
 
+# Settings you can tune
+TOP_K = 4
+MAX_DISTANCE = 1.2     # lower distance = more similar; chunks above this are dropped
+SHOW_SCORES = False    # print distances while you're tuning
+
 # Load the existing vector DB (must use the SAME embedding model as ingestion)
 embeddings = OpenAIEmbeddings(model="text-embedding-3-small")
 vectorstore = Chroma(persist_directory="chroma_db", embedding_function=embeddings)
-
-# Retriever: embeds the query + does similarity search + returns top k chunks
-retriever = vectorstore.as_retriever(search_kwargs={"k": 4})
 
 # Prompt template with two placeholders
 prompt = ChatPromptTemplate.from_template(
@@ -27,18 +29,30 @@ llm = ChatOpenAI(model="gpt-4o-mini", temperature=0)
 
 question = input("Ask a question: ")
 
-# a. Retrieve top-k chunks
-retrieved_docs = retriever.invoke(question)
+# a. Retrieve top-k chunks along with their distance scores
+results = vectorstore.similarity_search_with_score(question, k=TOP_K)
 
-# b. Join chunk texts into one context string
+if SHOW_SCORES:
+    print("\nRetrieved chunks:")
+    for doc, distance in results:
+        page = doc.metadata.get("page_label", "?")
+        preview = doc.page_content[:80].replace("\n", " ")
+        print(f"  distance={distance:.3f} | page {page} | {preview}...")
+
+# b. Keep only chunks that are close enough
+retrieved_docs = [doc for doc, distance in results if distance < MAX_DISTANCE]
+
+if len(retrieved_docs) == 0:
+    print("\nNo relevant context found. Cannot answer the question.")
+    exit()
+
+# c. Join chunk texts into one context string
 context = "\n\n".join(doc.page_content for doc in retrieved_docs)
 
-# c. Fill the prompt and call the LLM
+# d. Fill the prompt and stream the LLM's answer
 filled_prompt = prompt.invoke({"context": context, "question": question})
- 
 
 print("\nAnswer:")
-
 for chunk in llm.stream(filled_prompt):
     print(chunk.content, end="", flush=True)
-print()  # new line at the end
+print()
