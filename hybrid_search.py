@@ -58,21 +58,42 @@ for text in texts:
 bm25 = BM25Okapi(tokenized_chunks)
 # ---------- keyword search ----------
 
-def keyword_search(query, k=4):
-    """Return the top k chunk texts that best match the query words."""
-    query_words = tokenize(query)
-    scores = bm25.get_scores(query_words)   # one score per chunk, same order as texts
+MIN_BM25_SCORE = 3.0    # starting guess; we will tune this from real numbers
 
-    # Build a list of (score, index) pairs, skipping chunks with score 0
+STOP_WORDS = ["the", "a", "an", "is", "are", "was", "were", "of", "to", "in",
+              "on", "for", "and", "or", "what", "which", "how", "why", "do",
+              "does", "did", "they", "it", "by", "with", "as", "at", "be",
+              "this", "that", "from", "used", "use"]
+
+
+def remove_stop_words(words):
+    """Drop very common words that carry no meaning for keyword search."""
+    result = []
+    for word in words:
+        if word not in STOP_WORDS:
+            result.append(word)
+    return result
+
+def keyword_search(query, k=4):
+    """Return top k chunk texts that match the important query words."""
+    query_words = remove_stop_words(tokenize(query))
+
+    # If the question has no meaningful words left, there is nothing to match
+    if len(query_words) == 0:
+        return []
+
+    scores = bm25.get_scores(query_words)
+
     scored_chunks = []
     for index in range(len(texts)):
-        if scores[index] > 0:
+        if scores[index] >= MIN_BM25_SCORE:       # was: scores[index] > 0
             scored_chunks.append((scores[index], index))
 
-    # Tuples sort by their first item (the score). Highest first.
     scored_chunks.sort(reverse=True)
 
-    # Take the top k and collect their texts
+    if SHOW_SCORES and len(scored_chunks) > 0:
+        print("  best BM25 score for '" + query + "':", round(scored_chunks[0][0], 2))
+
     result = []
     for i in range(len(scored_chunks)):
         if i >= k:
@@ -128,17 +149,17 @@ def search_one(sub_question):
         if distance < MAX_DISTANCE:
             semantic_texts.append(doc.page_content)
 
-    # If nothing is close in meaning, treat this question as "not found"
-    if len(semantic_texts) == 0:
-        return {"question": sub_question, "docs": []}
-
-    # 2. Keyword search (fast, local, no network)
+    # 2. Keyword search, keeping only chunks with a strong enough BM25 score
     keyword_texts = keyword_search(sub_question, k=10)
 
-    # 3. Combine both ranked lists with Reciprocal Rank Fusion
+    # 3. Not found only if BOTH searches found nothing
+    if len(semantic_texts) == 0 and len(keyword_texts) == 0:
+        return {"question": sub_question, "docs": []}
+
+    # 4. Fuse the two lists (an empty list just contributes nothing)
     fused = rrf([keyword_texts, semantic_texts])
 
-    # 4. Keep only the top few chunks
+    # 5. Keep only the top few chunks
     top_chunks = fused[:TOP_K]
     return {"question": sub_question, "docs": top_chunks}
 
