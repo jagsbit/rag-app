@@ -29,6 +29,10 @@ answer_prompt = ChatPromptTemplate.from_template(
     """Answer each question below using ONLY its own context.
 If a question's answer is not in its context, say "I don't know" for that question.
 
+Every context chunk starts with a number like [1]. After each statement in your
+answer, cite the chunk number(s) that support it, like [1] or [2][3].
+Only use numbers that appear in the context. Never invent a number.
+
 {context}
 
 Questions to answer:
@@ -41,8 +45,24 @@ decomposer = decompose_prompt | llm.with_structured_output(SubQuestions)
 
 # Get all chunk texts stored in Chroma. This returns a dictionary,
 # and data["documents"] is a list of strings (one per chunk).
-data = vectorstore.get(include=["documents"])
+data = vectorstore.get(include=["documents", "metadatas"])
 texts = data["documents"]
+metadatas = data["metadatas"]
+
+def get_page(metadata):
+    """Read the page number from a chunk's metadata dictionary."""
+    if "page_label" in metadata:
+        return str(metadata["page_label"])
+    if "page" in metadata:
+        return str(metadata["page"] + 1)   # assumes page numbers start at 0
+    return "?"
+
+# Dictionary: chunk text -> page number
+text_to_page = {}
+for i in range(len(texts)):
+    text_to_page[texts[i]] = get_page(metadatas[i])
+
+
 def tokenize(text):
     """Convert text to a list of lowercase words."""
     text = text.lower()
@@ -194,11 +214,26 @@ if not answerable:
     exit()
 
 # Build context grouped per sub-question
+# chunk text -> its citation number (same chunk gets the same number everywhere)
+chunk_numbers = {}
+next_number = 1
+
 context_blocks = []
 for r in answerable:
-    chunks_text = "\n\n".join(r["docs"])    # r["docs"] is already a list of strings
+    lines = []
+    for chunk_text in r["docs"]:
+        if chunk_text not in chunk_numbers:
+            chunk_numbers[chunk_text] = next_number
+            next_number = next_number + 1
+
+        number = chunk_numbers[chunk_text]
+        page = text_to_page.get(chunk_text, "?")
+        lines.append("[" + str(number) + "] (page " + page + ")\n" + chunk_text)
+
+    chunks_text = "\n\n".join(lines)
     block = "### Context for: " + r["question"] + "\n" + chunks_text
     context_blocks.append(block)
+
 context = "\n\n".join(context_blocks)
 
 # Only the answerable questions are sent to the LLM
@@ -212,9 +247,35 @@ questions_text = "\n".join(question_lines)
 filled_prompt = answer_prompt.invoke({"context": context, "questions": questions_text})
 
 print("\nAnswer:")
+full_answer = ""
 for chunk in llm.stream(filled_prompt):
     print(chunk.content, end="", flush=True)
+    full_answer = full_answer + chunk.content
 print()
+
+# Find which citation numbers the LLM used, e.g. "[1]", "[3]"
+cited_numbers = re.findall(r"\[(\d+)\]", full_answer)
+
+# Reverse the dictionary: number -> chunk text
+number_to_text = {}
+for chunk_text in chunk_numbers:
+    number_to_text[chunk_numbers[chunk_text]] = chunk_text
+
+print("\nSources:")
+printed = []
+for item in cited_numbers:
+    number = int(item)
+    if number in printed:
+        continue                       # skip duplicates
+    if number in number_to_text:
+        printed.append(number)
+        source_text = number_to_text[number]
+        page = text_to_page.get(source_text, "?")
+        preview = source_text[:80].replace("\n", " ")
+        print("  [" + str(number) + "] page " + page + ": " + preview + "...")
+
+if len(printed) == 0:
+    print("  (no citations found)")
 
 # Code reports the unanswerable ones, no LLM guessing
 if not_found:
