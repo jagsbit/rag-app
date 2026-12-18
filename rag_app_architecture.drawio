@@ -61,12 +61,12 @@
           <mxGeometry x="460" y="40" width="560" height="260" as="geometry"/>
         </mxCell>
 
-        <mxCell id="keyword" value="&lt;b&gt;Keyword Search&lt;/b&gt;&lt;br&gt;BM25 over all chunk texts&lt;br&gt;(index built at startup)&lt;br&gt;top 10, skip zero scores" style="rounded=1;whiteSpace=wrap;html=1;fontSize=11;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="block">
-          <mxGeometry x="20" y="50" width="250" height="90" as="geometry"/>
+        <mxCell id="keyword" value="&lt;b&gt;Keyword Search&lt;/b&gt;&lt;br&gt;BM25 over all chunk texts (index built at startup)&lt;br&gt;stop words removed&lt;br&gt;keep score &amp;ge; MIN_BM25_SCORE, top 10" style="rounded=1;whiteSpace=wrap;html=1;fontSize=11;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="block">
+          <mxGeometry x="20" y="45" width="250" height="100" as="geometry"/>
         </mxCell>
 
         <mxCell id="semantic" value="&lt;b&gt;Semantic Search&lt;/b&gt;&lt;br&gt;Embed query (OpenAI)&lt;br&gt;Chroma top 10&lt;br&gt;keep distance &amp;lt; MAX_DISTANCE" style="rounded=1;whiteSpace=wrap;html=1;fontSize=11;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="block">
-          <mxGeometry x="290" y="50" width="250" height="90" as="geometry"/>
+          <mxGeometry x="290" y="45" width="250" height="100" as="geometry"/>
         </mxCell>
 
         <mxCell id="rrf" value="&lt;b&gt;Reciprocal Rank Fusion (RRF)&lt;/b&gt;&lt;br&gt;combine both lists, keep top K=4" style="rounded=1;whiteSpace=wrap;html=1;fontSize=11;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="block">
@@ -77,7 +77,7 @@
           <mxGeometry x="1100" y="95" width="150" height="120" as="geometry"/>
         </mxCell>
 
-        <mxCell id="split" value="&lt;b&gt;Split results (plain code)&lt;/b&gt;&lt;br&gt;has chunks &amp;rarr; answerable&lt;br&gt;no chunks &amp;rarr; not found" style="rounded=1;whiteSpace=wrap;html=1;fontSize=11;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="lane2">
+        <mxCell id="split" value="&lt;b&gt;Split results (plain code)&lt;/b&gt;&lt;br&gt;chunks from either search &amp;rarr; answerable&lt;br&gt;none from both &amp;rarr; not found" style="rounded=1;whiteSpace=wrap;html=1;fontSize=11;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="lane2">
           <mxGeometry x="630" y="360" width="260" height="70" as="geometry"/>
         </mxCell>
 
@@ -97,7 +97,7 @@
           <mxGeometry x="960" y="480" width="260" height="70" as="geometry"/>
         </mxCell>
 
-        <mxCell id="note" value="&lt;b&gt;Settings&lt;/b&gt;&lt;br&gt;TOP_K = 4&lt;br&gt;MAX_DISTANCE = 1.5&lt;br&gt;(lower distance = more similar)&lt;br&gt;&lt;br&gt;&lt;b&gt;Colors&lt;/b&gt;&lt;br&gt;Blue = processing step&lt;br&gt;Orange = OpenAI API call&lt;br&gt;Green = storage&lt;br&gt;Red = input / not found" style="rounded=1;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacingLeft=8;spacingTop=4;fontSize=11;fillColor=#fff2cc;strokeColor=#d6b656;" vertex="1" parent="lane2">
+        <mxCell id="note" value="&lt;b&gt;Settings&lt;/b&gt;&lt;br&gt;TOP_K = 4&lt;br&gt;MAX_DISTANCE = 1.5&lt;br&gt;(lower distance = more similar)&lt;br&gt;MIN_BM25_SCORE = 3.0 (tune)&lt;br&gt;(higher score = better match)&lt;br&gt;&lt;br&gt;&lt;b&gt;Colors&lt;/b&gt;&lt;br&gt;Blue = processing step&lt;br&gt;Orange = OpenAI API call&lt;br&gt;Green = storage&lt;br&gt;Red = input / not found" style="rounded=1;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacingLeft=8;spacingTop=4;fontSize=11;fillColor=#fff2cc;strokeColor=#d6b656;" vertex="1" parent="lane2">
           <mxGeometry x="10" y="330" width="240" height="230" as="geometry"/>
         </mxCell>
 
